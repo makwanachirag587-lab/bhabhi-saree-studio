@@ -9,6 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
 
@@ -20,38 +21,32 @@ jobs:
       - name: Extract project
         run: unzip -q "Bhabhi_Saree_Studio_Android_Project(1).zip" -d .
 
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+      - name: Fix Java Kotlin version
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
 
-      - name: Build APK
-        run: gradle -p BhabhiSareeStudio assembleDebug
+          p = Path("BhabhiSareeStudio/app/build.gradle.kts")
+          s = p.read_text()
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Bhabhi-Saree-Studio-APK
-          path: BhabhiSareeStudio/app/build/outputs/apk/debug/*.apk
+          marker = "\n}\n\ndependencies {"
 
-nae: Build Android APK
+          if "sourceCompatibility = JavaVersion.VERSION_17" not in s:
+              if marker not in s:
+                  raise SystemExit("Could not find android block ending")
 
-on:
-  workflow_dispatch:
-  push:
-    branches: [main]
+              addition = """
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          """
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+              s = s.replace(marker, "\n" + addition + "\n}\n\ndependencies {", 1)
+              p.write_text(s)
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Extract project
-        run: unzip -q "Bhabhi_Saree_Studio_Android_Project(1).zip" -d .
+          print("Java target set to 17")
+          PY
 
       - uses: gradle/actions/setup-gradle@v4
         with:
